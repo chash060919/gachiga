@@ -148,7 +148,7 @@ service cloud.firestore {
         allow create, update: if isMember(code)
           && request.auth.uid == uid
           && request.resource.data.keys().hasOnly([
-            'latitude', 'longitude', 'displayName', 'updatedAt'
+            'latitude', 'longitude', 'displayName', 'updatedAt', 'bubble'
           ])
           && request.resource.data.displayName is string
           && request.resource.data.displayName.size() > 0
@@ -159,6 +159,13 @@ service cloud.firestore {
           && request.resource.data.longitude is number
           && request.resource.data.longitude >= -180
           && request.resource.data.longitude <= 180
+                    && (
+            !('bubble' in request.resource.data)
+            || (
+              request.resource.data.bubble is string
+              && request.resource.data.bubble.size() <= 35
+            )
+          )
           && request.resource.data.updatedAt == request.time;
 
         allow delete: if signedIn()

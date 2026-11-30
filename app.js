@@ -105,7 +105,8 @@ async function startGps(room) {
           room.code,
           position.coords.latitude,
           position.coords.longitude,
-          room.displayName
+          room.displayName,
+          M.getBubble(localStorage, room.id)
         );
       } catch (error) {
         console.error('위치 저장 실패:', error);
@@ -904,7 +905,44 @@ document.querySelector('.bottom-nav').style.display = '';
     if(event.target.id==='join-form'){event.preventDefault();joinRoom(event.target);}
     if(event.target.id==='transport-form'){event.preventDefault();saveTransport(event.target);}
     if(event.target.id==='chat-form'){event.preventDefault();sendChat(event.target);}
-    if(event.target.id==='map-bubble-form'){event.preventDefault();const room=currentRoom();if(room){try{const input=event.target.querySelector('#map-bubble-text');const message=input.value.trim();if(!message){notify('말풍선 내용을 입력해 주세요.');return;}M.setBubble(localStorage,room.id,message);input.value='';renderDetail(room);notify('말풍선을 저장했어요. 위치 공유 중에 지도에 표시돼요.');}catch{notify('말풍선 저장에 실패했어요.');}}}
+        if (event.target.id === 'map-bubble-form') {
+      event.preventDefault();
+
+      const room = currentRoom();
+      if (!room) return;
+
+      const input = event.target.querySelector('#map-bubble-text');
+      const message = input.value.trim().slice(0, 35);
+
+      if (!message) {
+        notify('말풍선 내용을 입력해 주세요.');
+        return;
+      }
+
+      try {
+        M.setBubble(localStorage, room.id, message);
+
+        if (room.remote &&
+            liveGps.roomId === room.id &&
+            liveGps.watchId !== null &&
+            privacySessions[room.id] === true) {
+          await F.updateBubble(room.code, message);
+          notify('말풍선이 지도에 표시돼요!');
+        } else {
+          notify('말풍선을 저장했어요. 위치 공유 중에 표시돼요.');
+        }
+
+        input.value = '';
+
+        if (room.demo) renderDetail(room);
+      } catch (error) {
+        console.error(error);
+        notify('위치 공유 상태를 확인해 주세요.');
+      }
+
+      return;
+    }
+    message=input.value.trim();if(!message){notify('말풍선 내용을 입력해 주세요.');return;}M.setBubble(localStorage,room.id,message);input.value='';renderDetail(room);notify('말풍선을 저장했어요. 위치 공유 중에 지도에 표시돼요.');}catch{notify('말풍선 저장에 실패했어요.');}}}
     if(event.target.id==='memory-form'){event.preventDefault();saveMemory(event.target);}
   });
   window.addEventListener('pagehide',stopGps);

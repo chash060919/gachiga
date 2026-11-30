@@ -228,7 +228,19 @@ function listen(code,onData,onError){let unsub=()=>{},cancelled=false;ready.then
  });return ()=>{cancelled=true;unsub();};}
  
 // 내 현재 위치를 Firebase에 저장
-async function setLocation(code, latitude, longitude, displayName) {
+  async function updateBubble(code, message) {
+    await ready;
+    requireReady();
+
+    await api.updateDoc(
+      api.doc(db, 'rooms', code, 'locations', state.uid),
+      {
+        bubble: String(message).trim().slice(0, 35),
+        updatedAt: api.serverTimestamp()
+      }
+    );
+  }
+async function setLocation(code, latitude, longitude, displayName, bubble = '') {
   await ready;
   requireReady();
 
@@ -245,6 +257,7 @@ async function setLocation(code, latitude, longitude, displayName) {
       latitude,
       longitude,
       displayName: String(displayName || '참여자').trim(),
+      bubble: String(bubble || '').trim().slice(0, 35),
       updatedAt: api.serverTimestamp()
     }
   );
@@ -269,7 +282,8 @@ function listenLocations(code,onData,onError){
   uid: d.id,
   latitude: v.latitude,
   longitude: v.longitude,
-  displayName: v.displayName || '참여자'
+  displayName: v.displayName || '참여자',
+  bubble: v.bubble || ''
 };
      }));
     },
@@ -299,6 +313,6 @@ async function deleteLocation(code){
 root.GachigaFirebase={
  state,ready,create,join,leave,send,listen,
  setLocation,listenLocations,deleteLocation,
- register,login,logout,getMyRooms,updateRoom,listenRoom
+ register,login,logout,getMyRooms,updateRoom,listenRoom,updateBubble
 };
 })(globalThis);
