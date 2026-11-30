@@ -131,7 +131,12 @@ service cloud.firestore {
             'sender', 'name', 'text', 'at'
           ])
           && request.resource.data.sender == request.auth.uid
-          && request.resource.data.name == '친구'
+          && request.resource.data.name is string
+          && request.resource.data.name.size() > 0
+          && request.resource.data.name.size() <= 12
+          && request.resource.data.name == get(
+            /databases/$(database)/documents/rooms/$(code)/members/$(request.auth.uid)
+          ).data.displayName
           && request.resource.data.text is string
           && request.resource.data.text.size() > 0
           && request.resource.data.text.size() <= 1000

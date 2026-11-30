@@ -218,12 +218,37 @@ async function join(code, displayName) {
 
     return result;
   }
-async function send(code,text){await ready;requireReady();const clean=String(text).trim();if(!clean||clean.length>1000)throw Error('메시지는 1~1000자로 입력해 주세요.');
- await api.addDoc(api.collection(db,'rooms',code,'messages'),{sender:state.uid,name:'친구',text:clean,at:api.serverTimestamp()});
+async function send(code, text) {
+  await ready;
+  requireReady();
+
+  const clean = String(text).trim();
+
+  if (!clean || clean.length > 1000) {
+    throw Error('메시지는 1~1000자로 입력해 주세요.');
+  }
+
+  const memberSnap = await api.getDoc(member(code));
+
+  if (!memberSnap.exists()) {
+    throw Error('약속방 참여 정보를 찾을 수 없어요.');
+  }
+
+  const name = memberSnap.data().displayName;
+
+  await api.addDoc(
+    api.collection(db, 'rooms', code, 'messages'),
+    {
+      sender: state.uid,
+      name: name,
+      text: clean,
+      at: api.serverTimestamp()
+    }
+  );
 }
 function listen(code,onData,onError){let unsub=()=>{},cancelled=false;ready.then(()=>{
  if(cancelled)return;try{requireReady();unsub=api.onSnapshot(api.query(api.collection(db,'rooms',code,'messages'),api.orderBy('at','asc'),api.limitToLast(200)),snap=>{
- onData(snap.docs.map(d=>{const v=d.data();return {id:d.id,sender:v.sender===state.uid?'me':v.sender,name:v.sender===state.uid?'나':'친구',text:v.text,at:v.at?.toDate?.()?.toISOString()||new Date().toISOString()};}));
+ onData(snap.docs.map(d=>{const v=d.data();return {id:d.id,sender:v.sender===state.uid?'me':v.sender,name:v.sender===state.uid?'나':(v.name||'친구'),text:v.text,at:v.at?.toDate?.()?.toISOString()||new Date().toISOString()};}));
  },onError);}catch(e){onError(e);}
  });return ()=>{cancelled=true;unsub();};}
  
