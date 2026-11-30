@@ -79,36 +79,8 @@ function showParticipantLocations(locations) {
       yAnchor: 1
     });
 
-    participantMarkers.push(marker);
-    participantMarkers.push(label);
-        if (bubble) {
-      const bubbleContent = document.createElement('div');
-
-      bubbleContent.textContent = bubble;
-      bubbleContent.style.cssText = `
-        background: white;
-        color: #243e36;
-        padding: 8px 12px;
-        border: 1px solid #cce5dc;
-        border-radius: 12px;
-        font-size: 12px;
-        font-weight: bold;
-        max-width: 180px;
-        overflow-wrap: anywhere;
-        text-align: center;
-        margin-bottom: 80px;
-        box-shadow: 0 2px 8px rgba(0,0,0,0.15);
-      `;
-
-      const bubbleOverlay = new root.kakao.maps.CustomOverlay({
-        map,
-        position,
-        content: bubbleContent,
-        yAnchor: 1
-      });
-
-      participantMarkers.push(bubbleOverlay);
-    }
+  participantMarkers.push(marker);
+  participantMarkers.push(label);
   });
 }
   function render(participants, room) {
