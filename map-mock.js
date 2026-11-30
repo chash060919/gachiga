@@ -162,6 +162,12 @@ function showParticipantLocations(locations) {
         if (token !== renderToken) return;
 
         map.setCenter(position);
+        root.GachigaMap.destination = {
+          roomId: room.id,
+          place: room.place,
+          latitude: position.getLat(),
+          longitude: position.getLng()
+        };
 
         new root.kakao.maps.Marker({
           map: map,
