@@ -557,7 +557,7 @@ const draft = {
 }
 function renderAuth(isRegister = false) {
   app.innerHTML = `
-    <section style="padding:24px; max-width:420px; margin:auto;">
+        <section class="auth-page">
       <div style="text-align:center; padding:30px 0;">
         <h1 style="color:#269e85;">✳ 같이가 GATIGA</h1>
         <p>우리의 약속, 함께 🌱</p>

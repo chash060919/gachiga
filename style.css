@@ -62,3 +62,105 @@
 .real-gps-map[hidden],#gps-mock-map[hidden]{display:none!important}
 #gps-status{margin:10px 2px 14px;line-height:1.5}
 @media(max-width:360px){.real-gps-map{height:260px}}
+
+
+/* 로그인 및 회원가입 화면 디자인 */
+
+#account-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+  margin-top: 24px;
+}
+
+#account-form label {
+  display: block;
+  font-size: 14px;
+  font-weight: 600;
+  color: #34534b;
+  margin-top: 6px;
+}
+
+#account-form input {
+  display: block;
+  width: 100%;
+  height: 52px;
+  box-sizing: border-box;
+  padding: 0 16px;
+  border: 1px solid #d5e5df;
+  border-radius: 12px;
+  background: #ffffff;
+  font-size: 16px;
+  color: #243e36;
+  outline: none;
+}
+
+#account-form input:focus {
+  border-color: #269e85;
+  box-shadow: 0 0 0 3px #269e851a;
+}
+
+#account-form input::placeholder {
+  color: #9aa9a3;
+  font-size: 14px;
+}
+
+#account-form button[type="submit"] {
+  width: 100%;
+  min-height: 52px;
+  margin-top: 14px;
+  border: none;
+  border-radius: 12px;
+  background: #269e85;
+  color: white;
+  font-size: 16px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+#account-switch {
+  width: 100%;
+  min-height: 52px;
+  border: none;
+  border-radius: 12px;
+  background: #e0f5ed;
+  color: #208b75;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+#account-error {
+  color: #d9534f;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.auth-page {
+  width: calc(100% - 40px);
+  max-width: 380px;
+  margin: 32px auto;
+  padding: 28px 24px;
+  box-sizing: border-box;
+  background: #ffffff;
+  border: 1px solid #e1ece7;
+  border-radius: 24px;
+  box-shadow: 0 8px 30px rgba(38, 158, 133, 0.08);
+}
+
+.auth-page h1 {
+  font-size: 26px;
+  letter-spacing: -1px;
+}
+
+.auth-page h2 {
+  font-size: 23px;
+  margin: 12px 0;
+  color: #243e36;
+}
+
+.auth-page p {
+  font-size: 14px;
+  color: #78958c;
+}
