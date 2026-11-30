@@ -68,7 +68,22 @@ service cloud.firestore {
         && request.resource.data.time is string
         && request.resource.data.createdAt == request.time;
 
-      allow update, delete: if false;
+            allow update: if signedIn()
+        && validCode(code)
+        && resource.data.owner == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'name', 'date', 'time', 'place'
+        ])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0
+        && request.resource.data.name.size() <= 50
+        && request.resource.data.place is string
+        && request.resource.data.place.size() > 0
+        && request.resource.data.place.size() <= 100
+        && request.resource.data.date is string
+        && request.resource.data.time is string;
+
+      allow delete: if false;
 
       // 약속방 참여자
       match /members/{uid} {

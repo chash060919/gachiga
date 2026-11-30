@@ -164,3 +164,52 @@
   font-size: 14px;
   color: #78958c;
 }
+
+/* 약속 수정 화면 디자인 */
+
+#edit-room-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 20px auto;
+}
+
+#edit-room-form label {
+  display: block;
+  font-size: 14px;
+  font-weight: 600;
+  color: #34534b;
+  margin-top: 8px;
+}
+
+#edit-room-form input {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  height: 52px;
+  box-sizing: border-box;
+  padding: 0 14px;
+  border: 1px solid #d5e5df;
+  border-radius: 12px;
+  background: #ffffff;
+  font-size: 16px;
+  color: #243e36;
+  outline: none;
+}
+
+#edit-room-form input:focus {
+  border-color: #269e85;
+  box-shadow: 0 0 0 3px #269e851a;
+}
+
+#edit-room-form button {
+  width: 100%;
+  min-height: 50px;
+  border-radius: 12px;
+}
+
+#edit-room-form button[type="submit"] {
+  margin-top: 16px;
+  background: #269e85;
+  color: #ffffff;
+}

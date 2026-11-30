@@ -72,6 +72,31 @@ const ref=code=>api.doc(db,'rooms',code);
 const member=(code,uid=state.uid)=>api.doc(db,'rooms',code,'members',uid);
 const userRoom = (code, uid = state.uid) =>
   api.doc(db, 'users', uid, 'rooms', code);
+  async function updateRoom(code, changes) {
+    await ready;
+    requireReady();
+
+    if (!state.uid) {
+      throw Error('로그인이 필요해요.');
+    }
+
+    const snap = await api.getDoc(ref(code));
+
+    if (!snap.exists()) {
+      throw Error('약속방을 찾을 수 없어요.');
+    }
+
+    if (snap.data().owner !== state.uid) {
+      throw Error('약속방 생성자만 수정할 수 있어요.');
+    }
+
+    await api.updateDoc(ref(code), {
+      name: changes.name,
+      date: changes.date,
+      time: changes.time,
+      place: changes.place
+    });
+  }
 async function create(room) {
   await ready;
   requireReady();
@@ -100,7 +125,7 @@ async function create(room) {
     code: code,
     displayName: displayName
   });
-  return { ...room, id: code, remote: true };
+  return { ...room, id: code, remote: true, owner: state.uid };
 }
 async function join(code, displayName) {
   await ready;
@@ -149,6 +174,21 @@ async function join(code, displayName) {
     batch.delete(userRoom(code));
     batch.delete(member(code));
     await batch.commit();
+  }
+    function listenRoom(code, callback) {
+    requireReady();
+
+    return api.onSnapshot(
+      ref(code),
+      snapshot => {
+        if (snapshot.exists()) {
+          callback(snapshot.data());
+        }
+      },
+      error => {
+        console.error('약속 정보 동기화 실패:', error);
+      }
+    );
   }
     async function getMyRooms() {
     await ready;
@@ -259,6 +299,6 @@ async function deleteLocation(code){
 root.GachigaFirebase={
  state,ready,create,join,leave,send,listen,
  setLocation,listenLocations,deleteLocation,
- register,login,logout,getMyRooms
+ register,login,logout,getMyRooms,updateRoom,listenRoom
 };
 })(globalThis);

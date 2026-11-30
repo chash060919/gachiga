@@ -244,7 +244,82 @@ function saveRooms() {
     return `<button type="button" class="participant-card ${p.arrived?'arrived':''}" data-person="${escapeHtml(p.id)}"><span class="avatar ${p.color}">${escapeHtml(p.name[0])}</span><span class="participant-main"><strong>${escapeHtml(p.name)} ${p.id==='me'?'<small>(나)</small>':''}</strong><small>${escapeHtml(p.transport)}</small><small>${p.arrived?'도착 확인':`예상 도착 ${timeLabel(base,p)}`}</small><small>${p.arrived?'도착 완료':late?'⚠️ 지각 예상':p.minutes===0?'도착 여부 확인 필요':'이동 중'}</small><span class="progress-track"><span class="progress-fill" style="width:${Math.max(0,Math.min(100,p.progress||0))}%"></span></span></span><span class="participant-eta"><strong>${p.arrived?'도착':`${p.minutes}분`}</strong><small>${p.arrived?'완료':`${p.progress||0}% 진행`}</small></span></button>`;
   }
   // 동의 전에는 본인 데모 마커를 숨기고, 공유 종료된 방에서는 모든 마커를 숨깁니다.
+    function renderEditRoom(room) {
+    app.innerHTML = `
+      <div class="page-head">
+        <div class="eyebrow">EDIT MEETUP</div>
+        <h1>약속 수정하기 ✏️</h1>
+        <p>변경할 약속 정보를 입력해 주세요.</p>
+      </div>
+
+      <form id="edit-room-form" class="auth-page">
+        <label>약속 이름</label>
+        <input id="edit-name" type="text"
+          value="${escapeHtml(room.name)}"
+          maxlength="50" required>
+
+        <label>만남 날짜</label>
+        <input id="edit-date" type="date"
+          value="${escapeHtml(room.date)}" required>
+
+        <label>만남 시간</label>
+        <input id="edit-time" type="time"
+          value="${escapeHtml(room.time)}" required>
+
+        <label>만남 장소</label>
+        <input id="edit-place" type="text"
+          value="${escapeHtml(room.place)}"
+          maxlength="100" required>
+
+        <button type="submit" class="button primary">
+          변경사항 저장하기
+        </button>
+
+        <button type="button" class="button ghost"
+          data-go="detail">
+          취소
+        </button>
+      </form>
+    `;
+  }
+    let roomInfoUnsubscribe = null;
+  let listeningRoomCode = null;
+
+  function watchRoomInfo(room) {
+    if (!room.remote || room.demo) return;
+    if (listeningRoomCode === room.code) return;
+
+    if (roomInfoUnsubscribe) {
+      roomInfoUnsubscribe();
+    }
+
+    listeningRoomCode = room.code;
+
+    roomInfoUnsubscribe = F.listenRoom(room.code, data => {
+      const target = rooms.find(r => r.code === room.code);
+      if (!target) return;
+
+      const keys = ['name', 'date', 'time', 'place'];
+      const changed = keys.some(key => target[key] !== data[key]);
+
+      if (!changed) return;
+
+      keys.forEach(key => {
+        target[key] = data[key];
+      });
+
+      saveRooms();
+
+      if (screen === 'detail' &&
+          currentRoom()?.code === room.code &&
+          !document.getElementById('edit-room-form')) {
+        render();
+        notify('약속 정보가 변경되었어요!');
+      }
+    });
+  }
   function renderDetail(room){
+    watchRoomInfo(room);
     const state=privacyFor(room),people=peopleFor(room),base=baseFor(room);
     const visible=P.visiblePeople(people,state);
     const status=state.ended?'데모 위치 공유 종료':state.active?'데모 위치 공유 중':'데모 위치 공유 중지';
@@ -257,6 +332,12 @@ function saveRooms() {
     const invite=room.demo?'<p class="hint">초대 코드는 기본 화면에서 숨겨져 있어요. 시연 코드 DEMO24는 공개된 예시 코드예요.</p>':'<p class="hint">초대 코드는 기본 화면에서 숨겨져 있어요. 필요할 때만 펼쳐 복사해 주세요.</p>';
     app.innerHTML=`<div class="detail-heading"><button class="back-link" data-go="rooms">← 내 약속방</button><span class="demo-badge">실제 지도 · 친구 위치는 데모</span></div>
       <div class="page-head detail-head"><div class="eyebrow">MEETUP DETAILS</div><h1>${escapeHtml(room.name)}</h1><p>📅 ${formatDate(room.date,room.time)}<br>📍 ${escapeHtml(room.place)}<br>👥 참여자 ${people.length}명${room.demo?' (시연 데이터)':''}</p></div>
+      ${!room.demo && room.remote && room.owner === F.state.uid ? `
+      <button type="button" class="button ghost" data-edit-room
+        style="width:100%; margin-bottom:16px;">
+        ✏️ 약속 수정하기
+      </button>
+    ` : ''}
       <section class="share-panel ${state.active?'sharing':''}" aria-label="위치 공유 상태"><div class="share-status"><span class="status-dot"></span><div><strong>${status}</strong><p>${state.active?'예시 위치를 지도에 표시하고 있어요. 실제 GPS는 사용하지 않아요.':state.ended?'이 약속방의 데모 공유가 종료됐어요.':'동의 전에는 내 위치 마커를 표시하지 않아요.'}</p></div></div><div class="share-buttons">${state.ended?'':state.active?'<button class="button stop-share" data-share-stop>■ 위치 공유 중지</button>':'<button class="button primary" data-share-start>📍 내 위치 공유 시작</button>'}</div><p class="hint">데모 모드 · 예시 위치만 표시해요. 실제 GPS를 수집하거나 다른 기기로 전송하지 않아요.</p></section>
       <section class="map-section"><div class="section-title compact"><h2>우리 지금 어디쯤? 🗺️</h2></div><div id="gps-mock-map">${globalThis.GachigaMap.render(visible, room)}</div><p class="hint" id="gps-status" aria-live="polite">데모 모드 · 예시 위치 · 실제 GPS 및 지도 API 미사용</p><div class="map-bubble-editor"><label for="map-bubble-text">💬 내 지도 프로필 한 줄 말풍선</label><form id="map-bubble-form" class="bubble-form"><input id="map-bubble-text" name="bubble" maxlength="35" placeholder="예: 5분 뒤 도착해!" ><button type="submit" class="button secondary">적용</button></form><p class="hint">최대 35자 · Enter로 적용하면 입력칸이 비워져요. 저장된 말풍선은 내 위치 공유 중에 지도에 보여요.</p></div>${current?`<div class="map-person-info"><strong>${escapeHtml(current.name)}</strong><span>${escapeHtml(current.transport)} · ${current.arrived?'도착 완료':`${current.minutes}분 남음 · ${timeLabel(base,current)}`}</span></div>`:`<p class="hint">${state.ended?'약속방 공유가 종료되어 모든 마커가 숨겨졌어요.':!state.active?'내 데모 마커는 공유 동의 후 표시돼요.':''} ${room.demo&&!state.ended?'다른 친구들은 시연용 가상 데이터예요.':''}</p>`}</section>
       <section class="arrival-section"><div class="section-title compact"><h2>도착 시간 한눈에 ⏰</h2></div><div class="summary-card"><div class="summary-place">📍 ${escapeHtml(room.place)}</div><p class="hint">${room.demo?'시연용 가상 기준 시각':'현재 시각 기준'} ${T.formatDateTime(base)} · 실제 GPS/ETA 아님</p><div class="summary-grid"><div><small>가장 먼저 도착 예정</small><strong>${escapeHtml(summary.first?.name||'—')}</strong><span>${summary.first?timeLabel(base,summary.first):'—'}</span></div><div><small>가장 늦게 도착 예정</small><strong>${escapeHtml(summary.last?.name||'—')}</strong><span>${summary.last?timeLabel(base,summary.last):'—'}</span></div></div><div class="all-arrival">${state.ended?'공유 종료':summary.allArrived?'🎉 모두 도착 완료':summary.everyoneAt?`✨ 모두 도착 예상 <strong>${T.formatDateTime(summary.everyoneAt)}</strong>`:'아직 도착 정보를 계산할 수 없어요.'}</div></div></section>
@@ -654,6 +735,17 @@ document.querySelector('.bottom-nav').style.display = '';
     window.scrollTo(0,0);
   }
   document.addEventListener('click',async event=>{
+        if (event.target.closest('[data-edit-room]')) {
+      const room = currentRoom();
+
+      if (!room || room.demo || !room.remote ||
+          room.owner !== F.state.uid) {
+        return;
+      }
+
+      renderEditRoom(room);
+      return;
+    }
       if (event.target.closest('#logout-button')) {
         try {
           if (chatUnsubscribe) {
@@ -661,6 +753,12 @@ document.querySelector('.bottom-nav').style.display = '';
           chatUnsubscribe = null;
           }
           await stopGps(true);
+      if (roomInfoUnsubscribe) {
+        roomInfoUnsubscribe();
+        roomInfoUnsubscribe = null;
+      }
+
+      listeningRoomCode = null;
           await F.logout();
           rooms = [];
           remoteMessages = {};
@@ -772,7 +870,36 @@ document.querySelector('.bottom-nav').style.display = '';
     if(event.target.id==='bus-search'){const q=event.target.value.trim();document.querySelectorAll('.route-option').forEach(el=>{el.hidden=!el.textContent.includes(q);});}
   });
   document.addEventListener('change',event=>{if(['line-id','station-from','station-to','route-status'].includes(event.target.id)){if(event.target.id==='line-id')updateStations();else previewSubway();}});
-  document.addEventListener('submit',event=>{
+  document.addEventListener('submit',async event=>{
+        if (event.target.id === 'edit-room-form') {
+      event.preventDefault();
+
+      const room = currentRoom();
+      if (!room || room.owner !== F.state.uid) return;
+
+      const changes = {
+        name: document.getElementById('edit-name').value.trim(),
+        date: document.getElementById('edit-date').value,
+        time: document.getElementById('edit-time').value,
+        place: document.getElementById('edit-place').value.trim()
+      };
+
+      try {
+        await F.updateRoom(room.code, changes);
+
+        Object.assign(room, changes);
+        saveRooms();
+
+        screen = 'detail';
+        render();
+        notify('약속 정보가 수정되었어요!');
+      } catch (error) {
+        console.error(error);
+        notify('약속 수정에 실패했어요.');
+      }
+
+      return;
+    }
     if(event.target.id==='create-form'){event.preventDefault();createRoom(event.target);}
     if(event.target.id==='join-form'){event.preventDefault();joinRoom(event.target);}
     if(event.target.id==='transport-form'){event.preventDefault();saveTransport(event.target);}
