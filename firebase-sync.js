@@ -175,6 +175,15 @@ async function join(code, displayName) {
     batch.delete(member(code));
     await batch.commit();
   }
+  function listenMembers(code, callback, onError) {
+    requireReady();
+    return api.onSnapshot(api.collection(db, 'rooms', code, 'members'), snapshot => {
+      callback(snapshot.docs.map(doc => ({
+        uid: doc.id,
+        name: doc.data().displayName || '참여자'
+      })));
+    }, onError);
+  }
     function listenRoom(code, callback) {
     requireReady();
 
@@ -338,6 +347,6 @@ async function deleteLocation(code){
 root.GachigaFirebase={
  state,ready,create,join,leave,send,listen,
  setLocation,listenLocations,deleteLocation,
- register,login,logout,getMyRooms,updateRoom,listenRoom,updateBubble
+ register,login,logout,getMyRooms,updateRoom,listenRoom,listenMembers,updateBubble
 };
 })(globalThis);

@@ -91,7 +91,7 @@ service cloud.firestore {
         allow get: if signedIn()
           && request.auth.uid == uid;
 
-        allow list: if false;
+        allow list: if isMember(code);
 
         allow create: if signedIn()
           && request.auth.uid == uid
