@@ -365,6 +365,48 @@ function saveRooms() {
       }
     });
   }
+  let memberWatch = null;
+
+  function watchMembers(room) {
+    const code = room?.remote && !room.demo ? room.code : null;
+    if (memberWatch?.code === code) return;
+    memberWatch?.unsubscribe();
+    memberWatch = null;
+    if (!code) return;
+
+    const watch = { code, members: null, error: false };
+    memberWatch = watch;
+    watch.unsubscribe = F.listenMembers(code, members => {
+      if (memberWatch !== watch) return;
+      watch.members = members;
+      updateMemberDisplay();
+    }, error => {
+      if (memberWatch !== watch) return;
+      console.error('참여자 목록 동기화 실패:', error);
+      watch.error = true;
+      updateMemberDisplay();
+    });
+  }
+
+  function updateMemberDisplay() {
+    const count = memberWatch?.error ? '불러오기 실패'
+      : memberWatch?.members ? `${memberWatch.members.length}명` : '불러오는 중…';
+    app.querySelectorAll('[data-member-count]').forEach(element => {
+      element.textContent = count;
+    });
+    const list = app.querySelector('[data-member-list]');
+    if (!list) return;
+    if (memberWatch?.error) {
+      list.textContent = '참여자 목록을 불러오지 못했어요.';
+    } else if (!memberWatch?.members) {
+      list.textContent = '참여자 목록을 불러오는 중이에요.';
+    } else {
+      list.innerHTML = memberWatch.members.map(({uid, name}) =>
+        `<div class="participant-card"><span class="avatar mint">${escapeHtml(name[0])}</span><span class="participant-main"><strong>${escapeHtml(name)}${uid === F.state.uid ? ' (나)' : ''}</strong></span></div>`
+      ).join('') || '<p class="hint">아직 참여자가 없어요.</p>';
+    }
+  }
+
   function renderDetail(room){
     watchRoomInfo(room);
     const state=privacyFor(room),people=peopleFor(room),base=baseFor(room);
@@ -378,7 +420,7 @@ function saveRooms() {
     const summary=state.ended?T.summarizePeople([],base):T.summarizePeople(show,base);
     const invite=room.demo?'<p class="hint">초대 코드는 기본 화면에서 숨겨져 있어요. 시연 코드 DEMO24는 공개된 예시 코드예요.</p>':'<p class="hint">초대 코드는 기본 화면에서 숨겨져 있어요. 필요할 때만 펼쳐 복사해 주세요.</p>';
     app.innerHTML=`<div class="detail-heading"><button class="back-link" data-go="rooms">← 내 약속방</button><span class="demo-badge">실제 지도 · 친구 위치는 데모</span></div>
-      <div class="page-head detail-head"><div class="eyebrow">MEETUP DETAILS</div><h1>${escapeHtml(room.name)}</h1><p>📅 ${formatDate(room.date,room.time)}<br>📍 ${escapeHtml(room.place)}<br>👥 참여자 ${people.length}명${room.demo?' (시연 데이터)':''}</p></div>
+      <div class="page-head detail-head"><div class="eyebrow">MEETUP DETAILS</div><h1>${escapeHtml(room.name)}</h1><p>📅 ${formatDate(room.date,room.time)}<br>📍 ${escapeHtml(room.place)}<br>👥 참여자 ${room.remote ? '<span data-member-count></span>' : `${people.length}명`}${room.demo?' (시연 데이터)':''}</p></div>
       ${!room.demo && room.remote && room.owner === F.state.uid ? `
       <button type="button" class="button ghost" data-edit-room
         style="width:100%; margin-bottom:16px;">
@@ -389,6 +431,7 @@ function saveRooms() {
       <section class="map-section"><div class="section-title compact"><h2>우리 지금 어디쯤? 🗺️</h2></div><div id="gps-mock-map">${globalThis.GachigaMap.render(visible, room)}</div><p class="hint" id="gps-status" aria-live="polite">데모 모드 · 예시 위치 · 실제 GPS 및 지도 API 미사용</p>${current?`<div class="map-person-info"><strong>${escapeHtml(current.name)}</strong><span>${escapeHtml(current.transport)} · ${current.arrived?'도착 완료':`${current.minutes}분 남음 · ${timeLabel(base,current)}`}</span></div>`:`<p class="hint">${state.ended?'약속방 공유가 종료되어 모든 마커가 숨겨졌어요.':!state.active?'내 데모 마커는 공유 동의 후 표시돼요.':''} ${room.demo&&!state.ended?'다른 친구들은 시연용 가상 데이터예요.':''}</p>`}</section>
       <section class="arrival-section"><div class="section-title compact"><h2>도착 시간 한눈에 ⏰</h2></div><div class="summary-card"><div class="summary-place">📍 ${escapeHtml(room.place)}</div><p class="hint">${room.demo?'시연용 가상 기준 시각':'현재 시각 기준'} ${T.formatDateTime(base)} · 실제 GPS/ETA 아님</p><div class="summary-grid"><div><small>가장 먼저 도착 예정</small><strong>${escapeHtml(summary.first?.name||'—')}</strong><span>${summary.first?timeLabel(base,summary.first):'—'}</span></div><div><small>가장 늦게 도착 예정</small><strong>${escapeHtml(summary.last?.name||'—')}</strong><span>${summary.last?timeLabel(base,summary.last):'—'}</span></div></div><div class="all-arrival">${state.ended?'공유 종료':summary.allArrived?'🎉 모두 도착 완료':summary.everyoneAt?`✨ 모두 도착 예상 <strong>${T.formatDateTime(summary.everyoneAt)}</strong>`:'아직 도착 정보를 계산할 수 없어요.'}</div></div></section>
       <section class="participants-section"><div class="section-title compact"><h2>친구들의 도착 현황</h2><span class="subtle">${people.length}명</span></div>${summary.pending.map(p=>personCard(p,room,base)).join('')}${summary.arrived.length?`<div class="arrived-label">✓ 도착 완료</div>${summary.arrived.map(p=>personCard(p,room,base)).join('')}`:''}${masked.map(p=>`<div class="participant-card private-person"><span class="avatar ${escapeHtml(p.color)}">${escapeHtml(p.name[0])}</span><span class="participant-main"><strong>${escapeHtml(p.name)}</strong><small>${state.ended?'약속방 공유 종료':'위치 공유 중지'}</small><small>위치 및 ETA 비공개</small></span>🔒</div>`).join('')}${!people.length?'<div class="empty small-empty"><h3>아직 참여자가 없어요</h3><p>내 이동수단을 설정하면 본인의 정보만 추가돼요.</p></div>':''}</section>
+      ${room.remote ? '<section class="participants-section"><div class="section-title compact"><h2>약속방 참여자</h2><span class="subtle" data-member-count></span></div><div data-member-list aria-live="polite"></div></section>' : ''}
       <section class="detail-card detail-invite"><h2>친구를 초대해요 💌</h2>${invite}<button class="button ghost full" data-reveal-code aria-expanded="false">🔒 초대 코드 보기</button><div id="private-code" hidden>${codeBox(room)}</div></section>
       <div class="detail-actions"><button class="button secondary" data-transport="open">🚌 내 이동수단 설정</button><button class="button secondary" data-invite>💌 친구 초대</button><button class="button secondary" data-chat>💬 채팅</button><button class="button secondary" data-memory>📒 우리 모임의 만남 도감</button></div><div class="simulation-actions"><button class="button ghost" data-arrive>✓ 도착 완료</button></div><div class="actions"><button class="button ghost full" data-go="privacy">🔒 개인정보 보호 안내</button><button class="button ghost full" data-go="home">홈으로 돌아가기</button><button class="button leave-room-button full" data-leave-room>🚪 약속방 나가기</button></div>`;
     updateGpsMap(room);
@@ -432,7 +475,7 @@ function saveRooms() {
   function renderChat(room){
     const people=peopleFor(room),messages=room.remote?(remoteMessages[room.id]||[]):S.read(localStorage,room.id);
     app.innerHTML=`<div class="detail-heading"><button class="back-link" data-back-detail>← 약속방으로</button><span class="demo-badge">${room.remote?'Firebase 실시간 채팅':'로컬 데모 채팅'}</span></div>
-      <div class="page-head"><div class="eyebrow">OUR CHAT</div><h1>💬 ${escapeHtml(room.name)}</h1><p>👥 참여자 ${people.length}명 · ${room.remote?'Firebase 실시간 채팅':'로컬 데모 채팅'}.</p></div>
+      <div class="page-head"><div class="eyebrow">OUR CHAT</div><h1>💬 ${escapeHtml(room.name)}</h1><p>👥 참여자 ${room.remote ? '<span data-member-count></span>' : `${people.length}명`} · ${room.remote?'Firebase 실시간 채팅':'로컬 데모 채팅'}.</p></div>
       <section class="chat-panel"><div class="chat-messages" id="chat-messages" aria-label="약속방 메시지">${messages.length?messages.map(m=>`<div class="chat-row ${m.sender==='me'?'mine':''}">${m.sender==='me'?'':`<span class="chat-avatar">${escapeHtml(m.name.slice(0,1))}</span>`}<div class="chat-content"><small>${escapeHtml(m.sender==='me'?'나':m.name)}</small><div class="chat-bubble">${escapeHtml(m.text)}</div><time>${escapeHtml(chatTime(m.at))}</time></div></div>`).join(''):'<div class="chat-empty">아직 대화가 없어요. 첫 메시지를 보내보세요! 🌱</div>'}</div>
       <form id="chat-form" class="chat-compose"><label class="sr-only" for="chat-input">메시지 입력</label><input id="chat-input" name="message" maxlength="1000" placeholder="메시지를 입력해 주세요" autocomplete="off" required><button class="button primary" type="submit">전송</button></form></section>
       ${room.demo?'<button type="button" class="button secondary full" data-demo-reply>💬 데모 친구 답장 받아보기</button>':''}<p class="hint">${room.remote?'실제 친구와 메시지가 동기화돼요.':'서버 없는 데모 채팅이에요. 다른 휴대폰으로 전송되지 않으며, 데모 친구 답장은 시뮬레이션입니다.'}</p>`;
@@ -759,6 +802,7 @@ function renderAuth(isRegister = false) {
   };
 }
   function render() {
+    watchMembers(F.state.uid && (screen === 'detail' || screen === 'chat') ? currentRoom() : null);
     if (!F.state.ready) {
   app.textContent = '연결 중입니다...';
   return;
@@ -771,7 +815,7 @@ if (!F.state.uid) {
 }
 
 document.querySelector('.bottom-nav').style.display = '';
-    if(screen==='chat'&&currentRoom()?.remote){const room=currentRoom();if(!chatUnsubscribe||chatUnsubscribe.room!==room.id){chatUnsubscribe?.();const unsub=F.listen(room.code,m=>{remoteMessages[room.id]=m;if(screen==='chat'&&selectedId===room.id){const scroll=document.querySelector('#chat-messages');renderChat(room);}},e=>notify('채팅 연결 오류: '+e.message));unsub.room=room.id;chatUnsubscribe=unsub;}}
+    if(screen==='chat'&&currentRoom()?.remote){const room=currentRoom();if(!chatUnsubscribe||chatUnsubscribe.room!==room.id){chatUnsubscribe?.();const unsub=F.listen(room.code,m=>{remoteMessages[room.id]=m;if(screen==='chat'&&selectedId===room.id){renderChat(room);updateMemberDisplay();}},e=>notify('채팅 연결 오류: '+e.message));unsub.room=room.id;chatUnsubscribe=unsub;}}
     else if(chatUnsubscribe){chatUnsubscribe();chatUnsubscribe=null;}
     document.querySelectorAll('.nav-item').forEach(b=>b.classList.toggle('active',b.dataset.go===(screen==='create'?'create':['rooms','detail','success','chat','sns','memory','transport'].includes(screen)?'rooms':'home')));
     if(screen==='privacy')renderPrivacy();else if(screen==='home')renderHome();else if(screen==='create')renderCreate();else if(screen==='rooms')renderRooms();
@@ -779,6 +823,7 @@ document.querySelector('.bottom-nav').style.display = '';
       const room=selectedId===DEMO_ID?demoRoom():rooms.find(r=>r.id===selectedId);
       if(!room){screen='rooms';renderRooms();}else if(screen==='success')renderSuccess(room);else if(screen==='chat')renderChat(room);else if(screen==='sns')renderSns(room);else if(screen==='memory')renderMemory(room);else if(screen==='transport'){renderTransport(room);if(transportMode==='subway')updateStations();}else renderDetail(room);
     }
+    updateMemberDisplay();
     window.scrollTo(0,0);
   }
   document.addEventListener('click',async event=>{
@@ -806,6 +851,7 @@ document.querySelector('.bottom-nav').style.display = '';
       }
 
       listeningRoomCode = null;
+          watchMembers(null);
           await F.logout();
           rooms = [];
           remoteMessages = {};
