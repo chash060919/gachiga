@@ -316,19 +316,20 @@ function showMyLocation() {
 
       if (status) status.textContent = '내 현재 위치를 지도에 표시했어요.';
     },
-        (error) => {
+    (error) => {
       if (!status) return;
 
       if (error.code === 1) {
-        status.textContent = '위치 권한이 거부되었어요. 브라우저 설정에서 허용해 주세요.';
+        status.textContent = '위치 권한이 거부됐어요. 브라우저와 기기의 위치 설정에서 허용해 주세요.';
       } else if (error.code === 2) {
-        status.textContent = '현재 위치를 확인할 수 없어요. 기기의 위치 설정을 확인해 주세요.';
+        status.textContent = '현재 위치를 가져오지 못했어요. 기기의 위치 서비스와 인터넷 연결을 확인한 뒤 다시 시도해 주세요.';
       } else if (error.code === 3) {
-        status.textContent = '위치 확인 시간이 초과됐어요. 다시 시도해 주세요.';
+        status.textContent = '위치 확인에 시간이 걸리고 있어요. 기기의 위치 서비스를 켜고 다시 시도해 주세요.';
       } else {
-        status.textContent = `GPS 오류: ${error.message}`;
+        status.textContent = '위치 확인에 실패했어요. 브라우저와 기기의 위치 설정을 확인해 주세요.';
       }
-    }
+    },
+    { enableHighAccuracy: false, maximumAge: 60000, timeout: 30000 }
   );
 }
     root.GachigaMap = {

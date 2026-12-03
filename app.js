@@ -37,7 +37,8 @@
   roomId: null,
   watchId: null,
   unsubscribe: null,
-  locations: []
+  locations: [],
+  warningShown: false
 };
 
 async function stopGps(strict = false) {
@@ -55,6 +56,7 @@ async function stopGps(strict = false) {
 
   liveGps.roomId = null;
   liveGps.locations = [];
+  liveGps.warningShown = false;
 
   if (room?.remote) {
     try {
@@ -127,6 +129,7 @@ async function startGps(room) {
   liveGps.watchId = navigator.geolocation.watchPosition(
     async function(position) {
       if (liveGps.roomId !== room.id) return;
+      liveGps.warningShown = false;
 
       try {
         await F.setLocation(
@@ -144,14 +147,24 @@ async function startGps(room) {
 
     function(error) {
       console.error('GPS 오류:', error);
-      notify('위치를 확인할 수 없어요. 위치 권한을 확인해 주세요.');
-      stopGps();
+      if (liveGps.warningShown) return;
+      liveGps.warningShown = true;
+      if (error.code === 1) {
+        notify('위치 권한이 거부됐어요. 브라우저와 기기의 위치 설정을 확인해 주세요.');
+        stopGps();
+      } else if (error.code === 3) {
+        notify('위치 확인에 시간이 걸리고 있어요. GPS를 켜고 잠시 기다려 주세요.');
+      } else {
+        notify('현재 위치를 가져오지 못했어요. 기기의 위치 서비스와 인터넷 연결을 확인해 주세요.');
+      }
     },
 
     {
-      enableHighAccuracy: true,
-      maximumAge: 10000,
-      timeout: 15000
+      // High accuracy can time out on phones with weak GPS reception even
+      // when browser permission is granted. Prefer the faster network fix.
+      enableHighAccuracy: false,
+      maximumAge: 60000,
+      timeout: 30000
     }
   );
 }
