@@ -1,4 +1,4 @@
-"""GATIGA 배포 파일 및 기존 JavaScript 테스트를 pytest에서 검증합니다."""
+"""GACHIGA 배포 파일 및 기존 JavaScript 테스트를 pytest에서 검증합니다."""
 from pathlib import Path
 import re
 import subprocess

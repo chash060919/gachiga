@@ -560,7 +560,7 @@ function saveRooms() {
       <section class="detail-card"><h2>공유할 도착 현황 선택</h2><p class="hint">닉네임은 친구 1, 친구 2처럼 익명 처리해요. 좌표·경로·초대 코드는 포함하지 않아요.</p>
       ${people.length?people.map((p,i)=>`<label class="sns-check"><input type="checkbox" data-share-person="${escapeHtml(p.id)}" ${shareSelection[p.id]===false?'':'checked'}><span>${escapeHtml(p.name)} → 익명 별칭 · ${p.arrived?'도착 완료':`${p.minutes}분 남음`}</span></label>`).join(''):'<p class="hint">공유 가능한 도착 현황이 없어요. 본인의 위치 공유를 시작하거나 이동수단을 설정해 주세요.</p>'}</section>
       <section class="sns-preview-wrap"><div class="section-title compact"><h2>스토리 미리보기</h2><span class="subtle">9:16 · 1080×1920</span></div>
-      <div class="sns-story" aria-label="인스타그램 스토리 비율 미리보기"><div class="sns-story-inner"><span class="sns-brand">✳ 같이가 GATIGA</span><h2>우리, 거의 다 왔어!</h2><h3>${escapeHtml(data.title)}</h3><p>${escapeHtml(data.date)} · ${escapeHtml(data.time)}</p><div class="sns-summary"><small>모두 도착 예정</small><strong>${escapeHtml(data.everyone)}</strong></div><h4>친구들의 도착 현황</h4>${data.people.slice(0,7).map(p=>`<div class="sns-person"><span>${escapeHtml(p.alias)}</span><strong>${escapeHtml(p.eta)}</strong></div>`).join('')}${data.people.length>7?`<p>외 ${data.people.length-7}명</p>`:''}<div class="sns-first">가장 먼저 도착 예정 · ${escapeHtml(data.first)}</div><small class="sns-footer">데모 모드 · 예시 도착 현황</small></div></div></section>
+      <div class="sns-story" aria-label="인스타그램 스토리 비율 미리보기"><div class="sns-story-inner"><span class="sns-brand">✳ 같이가 GACHIGA</span><h2>우리, 거의 다 왔어!</h2><h3>${escapeHtml(data.title)}</h3><p>${escapeHtml(data.date)} · ${escapeHtml(data.time)}</p><div class="sns-summary"><small>모두 도착 예정</small><strong>${escapeHtml(data.everyone)}</strong></div><h4>친구들의 도착 현황</h4>${data.people.slice(0,7).map(p=>`<div class="sns-person"><span>${escapeHtml(p.alias)}</span><strong>${escapeHtml(p.eta)}</strong></div>`).join('')}${data.people.length>7?`<p>외 ${data.people.length-7}명</p>`:''}<div class="sns-first">가장 먼저 도착 예정 · ${escapeHtml(data.first)}</div><small class="sns-footer">데모 모드 · 예시 도착 현황</small></div></div></section>
       <div class="actions"><button class="button primary full" data-save-image>⬇ PNG 이미지 저장</button><button class="button secondary full" data-web-share>↗ 공유하기</button></div>
       <p class="hint">공유 전 확인 창이 나타나요. 실제 SNS 업로드는 브라우저의 공유 기능에서 선택해야 해요.</p>`;
   }
@@ -573,7 +573,7 @@ function saveRooms() {
       // 캔버스 렌더링 직전에 시스템 글꼴 로드를 기다려 한글 잘림을 줄입니다.
       if(document.fonts?.ready)await document.fonts.ready;
       const canvas=document.createElement('canvas');I.draw(canvas,data);const blob=await I.toBlob(canvas);
-      const filename=`gatiga-story-${room.date||'demo'}.png`;
+      const filename=`gachiga-story-${room.date||'demo'}.png`;
       if(useShare){
         const file=new File([blob],filename,{type:'image/png'});
         if(!navigator.share||!navigator.canShare?.({files:[file]})){notify('이 브라우저에서는 이미지 공유를 지원하지 않아요. 이미지 저장 버튼을 이용해 주세요.');return;}
@@ -763,7 +763,7 @@ function renderAuth(isRegister = false) {
   app.innerHTML = `
         <section class="auth-page">
       <div style="text-align:center; padding:30px 0;">
-        <h1 style="color:#269e85;">✳ 같이가 GATIGA</h1>
+        <h1 style="color:#269e85;">✳ 같이가 GACHIGA</h1>
         <p>우리의 약속, 함께 🌱</p>
       </div>
 

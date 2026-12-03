@@ -18,7 +18,7 @@
   const bg=ctx.createLinearGradient(0,0,WIDTH,HEIGHT);bg.addColorStop(0,'#E6FAF2');bg.addColorStop(.6,'#D8F3EC');bg.addColorStop(1,'#F7F0FF');ctx.fillStyle=bg;ctx.fillRect(0,0,WIDTH,HEIGHT);
   ctx.fillStyle='#B9E7D8';ctx.beginPath();ctx.arc(960,180,280,0,Math.PI*2);ctx.fill();ctx.fillStyle='#F9E7C9';ctx.beginPath();ctx.arc(40,1650,230,0,Math.PI*2);ctx.fill();
   roundRect(ctx,72,92,936,1700,64,'#FFFFFF');
-  roundRect(ctx,124,154,310,72,36,'#D8F5E8');text(ctx,'✳  같이가 GATIGA',148,172,270,30,800,'#218C70');
+  roundRect(ctx,124,154,310,72,36,'#D8F5E8');text(ctx,'✳  같이가 GACHIGA',148,172,270,30,800,'#218C70');
   text(ctx,'우리, 거의 다 왔어!',124,285,820,68,800);
   wrap(ctx,data.title,124,390,820,74,2);
   text(ctx,`${data.date}  ${data.time}`,124,562,830,36,500,'#68837B');
