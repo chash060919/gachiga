@@ -38,7 +38,8 @@
   watchId: null,
   unsubscribe: null,
   locations: [],
-  warningShown: false
+  warningShown: false,
+  highAccuracyRetried: false
 };
 
 async function stopGps(strict = false) {
@@ -57,6 +58,7 @@ async function stopGps(strict = false) {
   liveGps.roomId = null;
   liveGps.locations = [];
   liveGps.warningShown = false;
+  liveGps.highAccuracyRetried = false;
 
   if (room?.remote) {
     try {
@@ -125,47 +127,60 @@ async function startGps(room) {
   }
 
   liveGps.roomId = room.id;
+  liveGps.highAccuracyRetried = false;
 
-  liveGps.watchId = navigator.geolocation.watchPosition(
-    async function(position) {
-      if (liveGps.roomId !== room.id) return;
-      liveGps.warningShown = false;
-
-      try {
-        await F.setLocation(
-          room.code,
-          position.coords.latitude,
-          position.coords.longitude,
-          room.displayName,
-          M.getBubble(localStorage, room.id)
-        );
-      } catch (error) {
-        console.error('위치 저장 실패:', error);
-        notify('위치를 저장하지 못했어요.');
-      }
-    },
-
-    function(error) {
-      console.error('GPS 오류:', error);
-      if (liveGps.warningShown) return;
-      liveGps.warningShown = true;
-      if (error.code === 1) {
-        notify('위치 권한이 거부됐어요. 브라우저와 기기의 위치 설정을 확인해 주세요.');
-        stopGps();
-      } else if (error.code === 3) {
-        notify('위치 확인에 시간이 걸리고 있어요. GPS를 켜고 잠시 기다려 주세요.');
-      } else {
-        notify('현재 위치를 가져오지 못했어요. 기기의 위치 서비스와 인터넷 연결을 확인해 주세요.');
-      }
-    },
-
-    {
-      // High accuracy can time out on phones with weak GPS reception even
-      // when browser permission is granted. Prefer the faster network fix.
-      enableHighAccuracy: false,
-      maximumAge: 60000,
-      timeout: 30000
+  const savePosition = async position => {
+    if (liveGps.roomId !== room.id) return;
+    liveGps.warningShown = false;
+    liveGps.highAccuracyRetried = false;
+    try {
+      await F.setLocation(
+        room.code,
+        position.coords.latitude,
+        position.coords.longitude,
+        room.displayName,
+        M.getBubble(localStorage, room.id)
+      );
+    } catch (error) {
+      console.error('위치 저장 실패:', error);
+      notify('현재 위치는 확인했지만 약속방에 저장하지 못했어요. 인터넷 연결을 확인해 주세요.');
     }
+  };
+
+  const handleError = error => {
+    if (liveGps.roomId !== room.id) return;
+    console.error('GPS 오류:', error.code, error.message);
+
+    // Some devices can only provide a fix from GPS, while others work best
+    // with the network provider. Try the alternate provider once.
+    if ((error.code === 2 || error.code === 3) && !liveGps.highAccuracyRetried) {
+      liveGps.highAccuracyRetried = true;
+      if (liveGps.watchId !== null) navigator.geolocation.clearWatch(liveGps.watchId);
+      liveGps.watchId = navigator.geolocation.watchPosition(
+        savePosition,
+        handleError,
+        { enableHighAccuracy: true, maximumAge: 0, timeout: 60000 }
+      );
+      return;
+    }
+
+    if (liveGps.warningShown) return;
+    liveGps.warningShown = true;
+    if (error.code === 1) {
+      notify('위치 권한이 거부됐어요 (오류 1). 브라우저와 기기의 위치 설정을 확인해 주세요.');
+      stopGps();
+    } else if (error.code === 3) {
+      notify('위치 확인 시간이 초과됐어요 (오류 3). GPS 신호를 받을 수 있는 곳에서 다시 시도해 주세요.');
+    } else {
+      notify(`기기에서 현재 위치를 가져오지 못했어요 (오류 ${error.code || 2}). 기기의 위치 서비스 상태를 확인해 주세요.`);
+    }
+  };
+
+  // Start with the faster network-assisted provider, then fall back to GPS.
+  liveGps.watchId = navigator.geolocation.watchPosition(
+    savePosition,
+    handleError,
+    { enableHighAccuracy: false, maximumAge: 60000, timeout: 30000 }
   );
 }
 

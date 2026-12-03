@@ -299,8 +299,7 @@ function showMyLocation() {
 
   if (status) status.textContent = '현재 위치를 확인하고 있어요.';
 
-  navigator.geolocation.getCurrentPosition(
-    (position) => {
+  const onSuccess = (position) => {
       const myPosition = new root.kakao.maps.LatLng(
         position.coords.latitude,
         position.coords.longitude
@@ -315,20 +314,34 @@ function showMyLocation() {
       });
 
       if (status) status.textContent = '내 현재 위치를 지도에 표시했어요.';
-    },
-    (error) => {
+    };
+  const onError = (error, highAccuracy) => {
       if (!status) return;
 
-      if (error.code === 1) {
-        status.textContent = '위치 권한이 거부됐어요. 브라우저와 기기의 위치 설정에서 허용해 주세요.';
-      } else if (error.code === 2) {
-        status.textContent = '현재 위치를 가져오지 못했어요. 기기의 위치 서비스와 인터넷 연결을 확인한 뒤 다시 시도해 주세요.';
-      } else if (error.code === 3) {
-        status.textContent = '위치 확인에 시간이 걸리고 있어요. 기기의 위치 서비스를 켜고 다시 시도해 주세요.';
-      } else {
-        status.textContent = '위치 확인에 실패했어요. 브라우저와 기기의 위치 설정을 확인해 주세요.';
+      if ((error.code === 2 || error.code === 3) && !highAccuracy) {
+        status.textContent = '네트워크 위치를 찾지 못해 GPS로 다시 확인하고 있어요. 최대 1분 정도 걸릴 수 있어요.';
+        navigator.geolocation.getCurrentPosition(
+          onSuccess,
+          gpsError => onError(gpsError, true),
+          { enableHighAccuracy: true, maximumAge: 0, timeout: 60000 }
+        );
+        return;
       }
-    },
+
+      if (error.code === 1) {
+        status.textContent = '위치 권한이 거부됐어요 (오류 1). 브라우저와 기기의 위치 설정에서 허용해 주세요.';
+      } else if (error.code === 2) {
+        status.textContent = '기기에서 현재 위치를 가져오지 못했어요 (오류 2). 기기의 위치 서비스 상태를 확인해 주세요.';
+      } else if (error.code === 3) {
+        status.textContent = 'GPS 위치 확인 시간이 초과됐어요 (오류 3). GPS 신호를 받을 수 있는 곳에서 다시 시도해 주세요.';
+      } else {
+        status.textContent = `위치 확인에 실패했어요 (오류 ${error.code || '알 수 없음'}). 브라우저와 기기의 위치 설정을 확인해 주세요.`;
+      }
+    };
+
+  navigator.geolocation.getCurrentPosition(
+    onSuccess,
+    error => onError(error, false),
     { enableHighAccuracy: false, maximumAge: 60000, timeout: 30000 }
   );
 }
