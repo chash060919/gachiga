@@ -6,6 +6,47 @@
   let renderToken = 0;
   let participantMarkers = [];
 
+  function searchRelatedPlaces(places, status, keyword, isCurrent, callback) {
+    const compact = text => text.toLowerCase().replace(/\s+/g, '');
+    const query = compact(keyword);
+    const queries = [keyword];
+    if (/^[가-힣]{2,}대(?:학교)?$/.test(query)) {
+      const university = query.replace(/대학교$/, '대');
+      queries.push(`${university} 건물`, `${university} 셔틀`);
+      const fullName = `${university}학교`;
+      queries.push(query === fullName ? university : fullName);
+    }
+
+    const responses = new Map();
+    for (const term of queries) {
+      places.keywordSearch(term, (results, resultStatus) => {
+        if (!isCurrent()) return;
+        responses.set(term, {
+          results: resultStatus === status.OK ? results : [],
+          failed: resultStatus === status.ERROR
+        });
+        const base = responses.get(keyword);
+        if (responses.size !== queries.length) return;
+
+        const unique = new Map();
+        const matchingNames = [query, query.replace(/대학교$/, '대')];
+        for (const candidate of queries) {
+          for (const result of responses.get(candidate)?.results || []) {
+            const matches = matchingNames.some(name => compact(result.place_name).includes(name));
+            if (candidate !== keyword && !matches) continue;
+            const key = result.id || `${result.place_name}:${result.x}:${result.y}`;
+            if (!unique.has(key)) unique.set(key, { result, matches });
+          }
+        }
+        const resultsToShow = [...unique.values()]
+          .sort((a, b) => Number(b.matches) - Number(a.matches))
+          .slice(0, 20)
+          .map(entry => entry.result);
+        callback(resultsToShow, base.failed);
+      }, { size: 15 });
+    }
+  }
+
 let latestLocations = [];
 
 function showParticipantLocations(locations) {
@@ -144,21 +185,18 @@ function showParticipantLocations(locations) {
 
         searchTimer = setTimeout(() => {
           if (!searchForm.isConnected || version !== searchVersion) return;
-          places.keywordSearch(keyword, (results, resultStatus) => {
-            if (!searchForm.isConnected || version !== searchVersion) return;
-            if (resultStatus !== serviceStatus.OK || !results.length) {
-              searchStatus.textContent = resultStatus === serviceStatus.ERROR
+          const isCurrent = () => searchForm.isConnected && version === searchVersion;
+          searchRelatedPlaces(places, serviceStatus, keyword, isCurrent, (results, failed) => {
+            if (!results.length) {
+              searchStatus.textContent = failed
                 ? '검색에 실패했어요. 다시 시도해 주세요.'
                 : '관련 장소를 찾지 못했어요.';
               return;
             }
 
             searchStatus.textContent = `관련 장소 ${results.length}개`;
-            const normalize = text => text.toLowerCase().replace(/\s+/g, '');
-            const query = normalize(keyword);
-            const nameMatches = result => normalize(result.place_name).includes(query);
-            const ordered = [...results].sort((a, b) => Number(nameMatches(b)) - Number(nameMatches(a)));
-            for (const result of ordered) {
+            const items = [];
+            for (const result of results) {
               const item = document.createElement('li');
               const button = document.createElement('button');
               button.type = 'button';
@@ -176,8 +214,9 @@ function showParticipantLocations(locations) {
                 searchStatus.textContent = `지도에 표시한 장소 · ${result.place_name}`;
               });
               item.append(button);
-              resultsList.append(item);
+              items.push(item);
             }
+            resultsList.replaceChildren(...items);
           });
         }, delay);
       }
