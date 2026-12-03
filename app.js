@@ -265,7 +265,12 @@ function saveRooms() {
     `);
   }
   function renderCreate() {
-    app.innerHTML=`<div class="page-head"><div class="eyebrow">NEW MEETUP</div><h1>새로운 약속 만들기 ✨</h1><p>언제, 어디서 만날지 정해볼까요?<br>위도·경도 대신 장소 이름만 적으면 돼요.</p></div><form id="create-form" class="form-card"><div class="field"><label for="meeting-name">약속 이름</label><input id="meeting-name" name="name" maxlength="50" placeholder="예: 성수에서 만나는 토요일" required></div><div class="form-grid"><div class="field"><label for="meeting-date">날짜</label><input id="meeting-date" name="date" type="date" required></div><div class="field"><label for="meeting-time">시간</label><input id="meeting-time" name="time" type="time" required></div></div><div class="field"><label for="meeting-place">약속 장소</label><input id="meeting-place" name="place" maxlength="100" placeholder="예: 성수역 2번 출구" required><p class="hint">장소 이름을 저장해요. 지도 배경은 실제 지도이며 목적지 검색·경로 안내는 아직 연결하지 않았어요.</p></div><p id="form-error" class="error" role="alert" hidden></p><button class="button primary full" type="submit">약속방 생성하기 ✨</button></form>`;
+    app.innerHTML=`<div class="page-head"><div class="eyebrow">NEW MEETUP</div><h1>새로운 약속 만들기 ✨</h1><p>언제, 어디서 만날지 정해볼까요?<br>위도·경도 대신 장소 이름만 적으면 돼요.</p></div><form id="create-form" class="form-card"><div class="field"><label for="meeting-name">약속 이름</label><input id="meeting-name" name="name" maxlength="50" placeholder="예: 성수에서 만나는 토요일" required></div><div class="form-grid"><div class="field"><label for="meeting-date">날짜</label><input id="meeting-date" name="date" type="date" required></div><div class="field"><label for="meeting-time">시간</label><input id="meeting-time" name="time" type="time" required></div></div><div class="field"><label for="meeting-place">약속 장소</label><input id="meeting-place" name="place" maxlength="100" autocomplete="off" placeholder="예: 성수역 2번 출구" required><p class="hint" id="meeting-place-status" role="status"></p><ul id="meeting-place-results" class="map-place-results" aria-label="추천 약속 장소"></ul></div><p id="form-error" class="error" role="alert" hidden></p><button class="button primary full" type="submit">약속방 생성하기 ✨</button></form>`;
+    globalThis.GachigaMap.bindPlaceAutocomplete(
+      document.getElementById('meeting-place'),
+      document.getElementById('meeting-place-results'),
+      document.getElementById('meeting-place-status')
+    );
     const date=document.querySelector('#meeting-date');
     const now=new Date();const today=new Date(now.getTime()-now.getTimezoneOffset()*60000).toISOString().slice(0,10);
     date.min=today;date.value=today;

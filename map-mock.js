@@ -10,6 +10,13 @@
     const compact = text => text.toLowerCase().replace(/\s+/g, '');
     const query = compact(keyword);
     const queries = [keyword];
+    const stationExit = /^(.*역)\s*(\d{1,2})(?:\s*번)?(?:\s*출구)?$/.exec(keyword);
+    if (stationExit) {
+      const [, station, number] = stationExit;
+      const fullExit = `${station} ${number}번 출구`;
+      if (fullExit !== keyword) queries.push(fullExit);
+      queries.push(`${station} 출구`);
+    }
     if (/^[가-힣]{2,}대(?:학교)?$/.test(query)) {
       const university = query.replace(/대학교$/, '대');
       queries.push(`${university} 건물`, `${university} 셔틀`);
@@ -32,7 +39,8 @@
         const matchingNames = [query, query.replace(/대학교$/, '대')];
         for (const candidate of queries) {
           for (const result of responses.get(candidate)?.results || []) {
-            const matches = matchingNames.some(name => compact(result.place_name).includes(name));
+            const placeName = compact(result.place_name);
+            const matches = matchingNames.some(name => placeName.includes(name));
             if (candidate !== keyword && !matches) continue;
             const key = result.id || `${result.place_name}:${result.x}:${result.y}`;
             if (!unique.has(key)) unique.set(key, { result, matches });
@@ -45,6 +53,75 @@
         callback(resultsToShow, base.failed);
       }, { size: 15 });
     }
+  }
+
+  function bindPlaceAutocomplete(searchInput, resultsList, searchStatus) {
+    const services = root.kakao?.maps?.services;
+    if (!services) {
+      searchStatus.textContent = '추천 장소를 불러올 수 없어요. 장소 이름을 직접 입력해 주세요.';
+      return;
+    }
+
+    const places = new services.Places();
+    let searchVersion = 0;
+    let searchTimer;
+
+    function searchPlaces(delay) {
+      clearTimeout(searchTimer);
+      const version = ++searchVersion;
+      const keyword = searchInput.value.trim();
+      resultsList.replaceChildren();
+      searchStatus.textContent = keyword ? '장소를 검색하고 있어요.' : '';
+      if (!keyword) return;
+
+      searchTimer = setTimeout(() => {
+        if (!searchInput.isConnected || version !== searchVersion) return;
+        const isCurrent = () => searchInput.isConnected && version === searchVersion;
+        searchRelatedPlaces(places, services.Status, keyword, isCurrent, (results, failed) => {
+          if (!results.length) {
+            searchStatus.textContent = failed
+              ? '검색에 실패했어요. 다시 시도해 주세요.'
+              : '관련 장소를 찾지 못했어요.';
+            return;
+          }
+
+          searchStatus.textContent = `관련 장소 ${results.length}개`;
+          const items = [];
+          for (const result of results) {
+            const item = document.createElement('li');
+            const button = document.createElement('button');
+            button.type = 'button';
+            const name = document.createElement('strong');
+            name.textContent = result.place_name;
+            const address = document.createElement('small');
+            address.textContent = result.road_address_name || result.address_name;
+            button.append(name, address);
+            button.addEventListener('click', () => {
+              searchInput.value = result.place_name;
+            ++searchVersion;
+            resultsList.replaceChildren();
+            searchStatus.textContent = '';
+            searchInput.focus();
+            });
+            item.append(button);
+            items.push(item);
+          }
+          resultsList.replaceChildren(...items);
+        });
+      }, delay);
+    }
+
+    searchInput.addEventListener('input', event => {
+      if (!event.isComposing) searchPlaces(300);
+    });
+    searchInput.addEventListener('compositionend', () => searchPlaces(300));
+    searchInput.addEventListener('keydown', event => {
+      if (event.key !== 'Escape' || event.isComposing) return;
+      clearTimeout(searchTimer);
+      ++searchVersion;
+      resultsList.replaceChildren();
+      searchStatus.textContent = '';
+    });
   }
 
 let latestLocations = [];
@@ -157,11 +234,6 @@ function showParticipantLocations(locations) {
       showParticipantLocations(latestLocations);
 
       const place = String(room?.place || '').trim();
-      const searchForm = document.getElementById('gachiga-place-search');
-      const searchInput = searchForm.elements.keyword;
-      const resultsList = document.getElementById('gachiga-place-results');
-      const searchStatus = document.getElementById('gachiga-place-status');
-
       if (!root.kakao.maps.services) {
         if (status) status.textContent = '장소 검색 기능을 불러오지 못했어요.';
         return;
@@ -169,68 +241,6 @@ function showParticipantLocations(locations) {
 
       const places = new root.kakao.maps.services.Places();
       const geocoder = new root.kakao.maps.services.Geocoder();
-      const serviceStatus = root.kakao.maps.services.Status;
-      let searchVersion = 0;
-      let searchTimer;
-      let searchMarker;
-      let showingSearchResult = false;
-
-      function searchPlaces(delay) {
-        clearTimeout(searchTimer);
-        const version = ++searchVersion;
-        const keyword = searchInput.value.trim();
-        resultsList.replaceChildren();
-        searchStatus.textContent = keyword ? '장소를 검색하고 있어요.' : '';
-        if (!keyword) return;
-
-        searchTimer = setTimeout(() => {
-          if (!searchForm.isConnected || version !== searchVersion) return;
-          const isCurrent = () => searchForm.isConnected && version === searchVersion;
-          searchRelatedPlaces(places, serviceStatus, keyword, isCurrent, (results, failed) => {
-            if (!results.length) {
-              searchStatus.textContent = failed
-                ? '검색에 실패했어요. 다시 시도해 주세요.'
-                : '관련 장소를 찾지 못했어요.';
-              return;
-            }
-
-            searchStatus.textContent = `관련 장소 ${results.length}개`;
-            const items = [];
-            for (const result of results) {
-              const item = document.createElement('li');
-              const button = document.createElement('button');
-              button.type = 'button';
-              const name = document.createElement('strong');
-              name.textContent = result.place_name;
-              const address = document.createElement('small');
-              address.textContent = result.road_address_name || result.address_name;
-              button.append(name, address);
-              button.addEventListener('click', () => {
-                const position = new root.kakao.maps.LatLng(Number(result.y), Number(result.x));
-                showingSearchResult = true;
-                searchMarker?.setMap(null);
-                searchMarker = new root.kakao.maps.Marker({ map, position, title: result.place_name });
-                map.setCenter(position);
-                searchStatus.textContent = `지도에 표시한 장소 · ${result.place_name}`;
-              });
-              item.append(button);
-              items.push(item);
-            }
-            resultsList.replaceChildren(...items);
-          });
-        }, delay);
-      }
-
-      searchInput.disabled = false;
-      searchForm.querySelector('button').disabled = false;
-      searchInput.addEventListener('input', event => {
-        if (!event.isComposing) searchPlaces(350);
-      });
-      searchInput.addEventListener('compositionend', () => searchPlaces(350));
-      searchForm.addEventListener('submit', event => {
-        event.preventDefault();
-        searchPlaces(0);
-      });
       if (!place) {
         if (status) status.textContent = '약속 장소가 아직 입력되지 않았어요.';
         return;
@@ -239,7 +249,7 @@ function showParticipantLocations(locations) {
       function showPlace(position, placeName) {
         if (token !== renderToken || !container.isConnected) return;
 
-        if (!showingSearchResult) map.setCenter(position);
+        map.setCenter(position);
         root.GachigaMap.destination = {
           roomId: room.id,
           place: room.place,
@@ -309,17 +319,6 @@ function showParticipantLocations(locations) {
     📍 내 위치 표시
   </button>
 
-  <form id="gachiga-place-search" class="map-place-search" role="search">
-    <label for="gachiga-place-keyword">지도에서 장소 검색</label>
-    <div class="field map-place-search-row">
-      <input id="gachiga-place-keyword" name="keyword" type="search"
-        maxlength="100" placeholder="예: 성수역" autocomplete="off" disabled>
-      <button class="button secondary" type="submit" disabled>검색</button>
-    </div>
-    <p class="hint" id="gachiga-place-status" role="status"></p>
-    <ul id="gachiga-place-results" class="map-place-results" aria-label="관련 장소"></ul>
-  </form>
-
   <div
     id="gachiga-kakao-map"
     aria-label="카카오 실제 지도"
@@ -387,6 +386,7 @@ function showMyLocation() {
     root.GachigaMap = {
   render,
   showMyLocation,
+  bindPlaceAutocomplete,
   showParticipantLocations,
   currentMap: null
 };
