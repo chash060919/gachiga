@@ -10,6 +10,13 @@
     const compact = text => text.toLowerCase().replace(/\s+/g, '');
     const query = compact(keyword);
     const queries = [keyword];
+    const stationExit = /^(.*역)\s*(\d{1,2})(?:\s*번)?(?:\s*출구)?$/.exec(keyword);
+    if (stationExit) {
+      const [, station, number] = stationExit;
+      const fullExit = `${station} ${number}번 출구`;
+      if (fullExit !== keyword) queries.push(fullExit);
+      queries.push(`${station} 출구`);
+    }
     if (/^[가-힣]{2,}대(?:학교)?$/.test(query)) {
       const university = query.replace(/대학교$/, '대');
       queries.push(`${university} 건물`, `${university} 셔틀`);
@@ -32,7 +39,8 @@
         const matchingNames = [query, query.replace(/대학교$/, '대')];
         for (const candidate of queries) {
           for (const result of responses.get(candidate)?.results || []) {
-            const matches = matchingNames.some(name => compact(result.place_name).includes(name));
+            const placeName = compact(result.place_name);
+            const matches = matchingNames.some(name => placeName.includes(name));
             if (candidate !== keyword && !matches) continue;
             const key = result.id || `${result.place_name}:${result.x}:${result.y}`;
             if (!unique.has(key)) unique.set(key, { result, matches });
