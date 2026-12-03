@@ -2,7 +2,7 @@
 (function(root){
  'use strict';
  function message(room){
-  return `💌 같이가(GATIGA) 약속방 초대\n\n🌿 ${room.name}\n📅 ${room.date} ${room.time}\n📍 ${room.place}\n🔑 초대 코드: ${room.code}\n\n같이가 앱에서 초대 코드를 입력해 줘!\n${room.remote?'※ 채팅은 Firebase로 동기화돼요. 위치·ETA는 각 기기에서 시연돼요.':'※ DEMO24는 다른 기기와 동기화되지 않아요.'}`;
+  return `💌 같이가(GACHIGA) 약속방 초대\n\n🌿 ${room.name}\n📅 ${room.date} ${room.time}\n📍 ${room.place}\n🔑 초대 코드: ${room.code}\n\n같이가 앱에서 초대 코드를 입력해 줘!\n${room.remote?'※ 채팅은 Firebase로 동기화돼요. 위치·ETA는 각 기기에서 시연돼요.':'※ DEMO24는 다른 기기와 동기화되지 않아요.'}`;
  }
  function link(room,location){
   if(!location || !/^https?:$/.test(location.protocol))return '';
